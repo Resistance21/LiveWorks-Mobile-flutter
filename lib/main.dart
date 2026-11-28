@@ -14,7 +14,11 @@ import 'package:liveworks_mobile_flutter/theme/theme_controller.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await ThemeController.load();
-  runApp(MyApp(api: ApiService()));
+
+  final api = ApiService();
+  await api.detectServer();
+
+  runApp(MyApp(api: api));
 }
 
 class MyApp extends StatefulWidget {

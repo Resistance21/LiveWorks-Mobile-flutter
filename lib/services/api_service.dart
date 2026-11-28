@@ -11,7 +11,11 @@ import 'package:liveworks_mobile_flutter/models/project_detail.dart';
 import 'dart:typed_data';
 
 class ApiService {
-  static const String baseUrl = 'http://10.0.2.2:8000/api';
+  static const List<String> _candidates = [
+    'http://10.0.2.2:8000/api', // Android emulator
+    'http://127.0.0.1:8000/api', // phone over USB with adb reverse
+  ];
+  String baseUrl = _candidates.first;
 
   String? token;
   final http.Client _client = http.Client();
@@ -24,6 +28,22 @@ class ApiService {
     'Accept': 'application/json',
     'Authorization': 'Bearer $token',
   };
+
+  Future<void> detectServer() async {
+    for (final url in _candidates) {
+      try {
+        final response = await _client
+            .get(Uri.parse('$url/ping'))
+            .timeout(const Duration(seconds: 2));
+        if (response.statusCode == 200) {
+          baseUrl = url;
+          return;
+        }
+      } catch (_) {
+        // This address didn't answer, try the next one.
+      }
+    }
+  }
 
   Future<String> login(String email, String password) async {
     final uri = Uri.parse('$baseUrl/login');
