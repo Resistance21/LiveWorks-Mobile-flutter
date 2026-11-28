@@ -39,6 +39,8 @@ dependencies:
   flutter_svg: ^2.5.1
   file_picker: ^13.4.1
   flutter_secure_storage: ^11.2.0
+  sqflite: ^2.4.6
+  path: ^1.9.1
 
 dev_dependencies:
   flutter_test:

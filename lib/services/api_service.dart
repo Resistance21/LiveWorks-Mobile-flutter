@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:liveworks_mobile_flutter/services/local_db.dart';
 import 'package:liveworks_mobile_flutter/models/project.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:liveworks_mobile_flutter/models/unit.dart';
@@ -10,8 +10,11 @@ import 'package:liveworks_mobile_flutter/models/project_detail.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'dart:typed_data';
+import 'dart:async';
+import 'dart:io';
 
 class ApiService {
+  bool isOffline = false;
   static const List<String> _candidates = [
     'http://10.0.2.2:8000/api', // Android emulator
     'http://127.0.0.1:8000/api', // phone over USB with adb reverse
@@ -55,7 +58,10 @@ class ApiService {
     final response = await _client
         .post(
           uri,
-          headers: _authHeaders,
+          headers: {
+            'Accept': 'application/json',
+            'Content-Type': 'application/json',
+          },
           body: jsonEncode({'email': email, 'password': password}),
         )
         .timeout(const Duration(seconds: 10));
@@ -79,49 +85,86 @@ class ApiService {
   }
 
   Future<bool> restoreSession() async {
-    final prefs = await SharedPreferences.getInstance();
     final saved = await _storage.read(key: _tokenKey);
     if (saved == null) return false;
+
+    token = saved;
 
     try {
       final response = await _client
           .get(Uri.parse('$baseUrl/user'), headers: _authHeaders)
           .timeout(const Duration(seconds: 10));
 
-      if (response.statusCode == 200) {
-        token = saved;
-        return true;
+      if (response.statusCode == 401) {
+        await _storage.delete(key: _tokenKey);
+        token = null;
+        return false;
       }
-    } catch (_) {
-      // Network problem: treat as not logged in.
+      return true;
+    } on SocketException {
+      return true;
+    } on TimeoutException {
+      return true;
+    } on http.ClientException {
+      return true;
     }
-
-    await prefs.remove('token');
-    return false;
   }
 
   Future<void> logout() async {
     await _storage.delete(key: _tokenKey);
     token = null;
+    await LocalDb.clear();
   }
 
   Future<List<Project>> fetchProjects() async {
-    final response = await _client
-        .get(Uri.parse('$baseUrl/projects'), headers: _authHeaders)
-        .timeout(const Duration(seconds: 10));
+    try {
+      final response = await _client
+          .get(Uri.parse('$baseUrl/projects'), headers: _authHeaders)
+          .timeout(const Duration(seconds: 10));
 
-    if (response.statusCode == 200) {
+      if (response.statusCode == 401) {
+        throw Exception('Session expired, please log in again');
+      }
+      if (response.statusCode != 200) {
+        throw Exception('Server error (${response.statusCode})');
+      }
+
       final list = jsonDecode(response.body) as List<dynamic>;
+
+      final toSave = <Map<String, dynamic>>[];
+      for (final item in list) {
+        final summary = item as Map<String, dynamic>;
+        final detailResponse = await _client
+            .get(
+              Uri.parse('$baseUrl/projects/${summary['id']}'),
+              headers: _authHeaders,
+            )
+            .timeout(const Duration(seconds: 10));
+
+        if (detailResponse.statusCode == 200) {
+          final detail =
+              jsonDecode(detailResponse.body) as Map<String, dynamic>;
+          toSave.add({...summary, ...detail});
+        }
+      }
+
+      await LocalDb.replaceAll(toSave);
+
+      isOffline = false;
       return list
           .map((item) => Project.fromJson(item as Map<String, dynamic>))
           .toList();
-    }
+    } catch (e) {
+      final noConnection =
+          e is SocketException ||
+          e is TimeoutException ||
+          e is http.ClientException;
+      if (!noConnection) rethrow;
 
-    if (response.statusCode == 401) {
-      throw Exception('Session expired, please log in again');
+      isOffline = true;
+      final rows = await LocalDb.projectList();
+      return rows.map((row) => Project.fromJson(row)).toList();
     }
-
-    throw Exception('Server error (${response.statusCode})');
   }
 
   Future<List<Unit>> fetchUnits() async {
@@ -201,19 +244,35 @@ class ApiService {
   }
 
   Future<ProjectDetail> fetchProject(int id) async {
-    final response = await _client
-        .get(Uri.parse('$baseUrl/projects/$id'), headers: _authHeaders)
-        .timeout(const Duration(seconds: 10));
+    try {
+      final response = await _client
+          .get(Uri.parse('$baseUrl/projects/$id'), headers: _authHeaders)
+          .timeout(const Duration(seconds: 10));
 
-    if (response.statusCode == 200) {
-      return ProjectDetail.fromJson(
-        jsonDecode(response.body) as Map<String, dynamic>,
-      );
+      if (response.statusCode == 200) {
+        isOffline = false;
+        return ProjectDetail.fromJson(
+          jsonDecode(response.body) as Map<String, dynamic>,
+        );
+      }
+      if (response.statusCode == 404) {
+        throw Exception('Project not found');
+      }
+      throw Exception('Server error (${response.statusCode})');
+    } catch (e) {
+      final noConnection =
+          e is SocketException ||
+          e is TimeoutException ||
+          e is http.ClientException;
+      if (!noConnection) rethrow;
+
+      final saved = await LocalDb.projectDetail(id);
+      if (saved == null) {
+        throw Exception('This project is not saved for offline use');
+      }
+      isOffline = true;
+      return ProjectDetail.fromJson(saved);
     }
-    if (response.statusCode == 404) {
-      throw Exception('Project not found');
-    }
-    throw Exception('Server error (${response.statusCode})');
   }
 
   Future<Uint8List> downloadArchive(int archiveId) =>

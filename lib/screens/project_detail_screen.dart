@@ -4,12 +4,11 @@ import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:liveworks_mobile_flutter/models/project.dart';
 import 'package:liveworks_mobile_flutter/services/api_service.dart';
-import 'package:liveworks_mobile_flutter/theme/app_theme.dart';
 import 'package:liveworks_mobile_flutter/widgets/app_header.dart';
 import 'package:liveworks_mobile_flutter/widgets/file_download_tile.dart';
 import 'package:liveworks_mobile_flutter/widgets/section_title.dart';
+import 'package:liveworks_mobile_flutter/widgets/offline_banner.dart';
 
 class ProjectDetailScreen extends StatefulWidget {
   const ProjectDetailScreen({
@@ -85,21 +84,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          p.name,
-          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
-        ),
-        const SizedBox(height: 4),
-        Text('${p.unitCode} - ${p.unitName}'),
-        const SizedBox(height: 4),
-        Text(
-          '${p.assessmentName} · ${p.year} · ${p.status}',
-          style: TextStyle(
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text('${p.unitCode} - ${p.unitName}'),
+        if (widget.api.isOffline) const OfflineBanner(),
         const SizedBox(height: 4),
         Text(
           p.name,
@@ -126,7 +111,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
             icon: Icons.folder_zip,
             title: archive.fileName,
             busy: _busyKey == 'archive-${archive.id}',
-            onTap: _busyKey == null
+            onTap: (_busyKey == null && !widget.api.isOffline)
                 ? () => _save(
                     key: 'archive-${archive.id}',
                     fileName: archive.fileName,
@@ -141,7 +126,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
             icon: Icons.description,
             title: doc.fileName,
             busy: _busyKey == 'document-${doc.id}',
-            onTap: _busyKey == null
+            onTap: (_busyKey == null && !widget.api.isOffline)
                 ? () => _save(
                     key: 'document-${doc.id}',
                     fileName: doc.fileName,

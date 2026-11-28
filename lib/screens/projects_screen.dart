@@ -8,6 +8,7 @@ import 'package:liveworks_mobile_flutter/widgets/project_card.dart';
 import 'package:flutter/foundation.dart';
 import 'package:liveworks_mobile_flutter/screens/project_detail_screen.dart';
 import 'package:liveworks_mobile_flutter/widgets/error_retry.dart';
+import 'package:liveworks_mobile_flutter/widgets/offline_banner.dart';
 
 class ProjectsScreen extends StatefulWidget {
   const ProjectsScreen({super.key, required this.api});
@@ -20,16 +21,28 @@ class ProjectsScreen extends StatefulWidget {
 
 class _ProjectsScreenState extends State<ProjectsScreen> {
   late Future<List<Project>> _projects;
+  bool _offline = false;
+
+  Future<List<Project>> _load() async {
+    try {
+      return await widget.api.fetchProjects();
+    } finally {
+      if (mounted) {
+        setState(() {
+          _offline = widget.api.isOffline;
+        });
+      }
+    }
+  }
 
   @override
   void initState() {
     super.initState();
-    _projects = widget.api.fetchProjects();
+    _projects = _load();
   }
 
   Future<void> _reload() async {
-    debugPrint('reload started');
-    final next = widget.api.fetchProjects();
+    final next = _load();
     setState(() {
       _projects = next;
     });
@@ -40,7 +53,6 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
     await Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => NewProjectScreen(api: widget.api)),
     );
-    debugPrint('back from upload');
     if (!mounted) return;
     _reload();
   }
@@ -68,10 +80,11 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
       ),
       body: Column(
         children: [
+          if (_offline) const OfflineBanner(),
           Padding(
             padding: const EdgeInsets.all(16),
             child: FilledButton.icon(
-              onPressed: _openUpload,
+              onPressed: _offline ? null : _openUpload,
               icon: const Icon(Icons.upload_file),
               label: const Text('Upload new project'),
             ),
