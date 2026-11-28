@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 import 'package:liveworks_mobile_flutter/screens/project_detail_screen.dart';
 import 'package:liveworks_mobile_flutter/widgets/error_retry.dart';
 import 'package:liveworks_mobile_flutter/widgets/offline_banner.dart';
+import 'package:flutter/services.dart';
 
 class ProjectsScreen extends StatefulWidget {
   const ProjectsScreen({super.key, required this.api});
@@ -65,6 +66,17 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
     );
   }
 
+  void _showUploadHint() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Press and hold to upload a project')),
+    );
+  }
+
+  Future<void> _longPressUpload() async {
+    HapticFeedback.mediumImpact();
+    await _openUpload();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -84,7 +96,8 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
           Padding(
             padding: const EdgeInsets.all(16),
             child: FilledButton.icon(
-              onPressed: _offline ? null : _openUpload,
+              onPressed: _offline ? null : _showUploadHint,
+              onLongPress: _offline ? null : _longPressUpload,
               icon: const Icon(Icons.upload_file),
               label: const Text('Upload new project'),
             ),
