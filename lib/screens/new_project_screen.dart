@@ -236,13 +236,60 @@ class _NewProjectScreenState extends State<NewProjectScreen> {
                       Wrap(
                         spacing: 8,
                         children: [
+                          if (_documents.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: Text(
+                                'Swipe a file to the right to remove it',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant,
+                                ),
+                              ),
+                            ),
                           for (final doc in _documents)
-                            Chip(
-                              label: Text(doc.name),
-                              onDeleted: _uploading
-                                  ? null
-                                  : () =>
-                                        setState(() => _documents.remove(doc)),
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(8),
+                                child: Dismissible(
+                                  key: ObjectKey(doc),
+                                  direction: DismissDirection.startToEnd,
+                                  background: Container(
+                                    color: Theme.of(context).colorScheme.error,
+                                    alignment: Alignment.centerLeft,
+                                    padding: const EdgeInsets.only(left: 16),
+                                    child: Icon(
+                                      Icons.delete,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onError,
+                                    ),
+                                  ),
+                                  onDismissed: (_) {
+                                    setState(() {
+                                      _documents.remove(doc);
+                                    });
+                                  },
+                                  child: Container(
+                                    decoration: BoxDecoration(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .surface,
+                                      border: Border.all(
+                                        color: Theme.of(context).dividerColor,
+                                      ),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: ListTile(
+                                      leading: const Icon(Icons.description),
+                                      title: Text(doc.name),
+                                    ),
+                                  ),
+                                ),
+                              ),
                             ),
                         ],
                       ),
