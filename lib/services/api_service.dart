@@ -7,6 +7,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:liveworks_mobile_flutter/models/unit.dart';
 import 'package:liveworks_mobile_flutter/models/assessment.dart';
 import 'package:liveworks_mobile_flutter/models/project_detail.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'dart:typed_data';
 
@@ -16,6 +17,9 @@ class ApiService {
     'http://127.0.0.1:8000/api', // phone over USB with adb reverse
   ];
   String baseUrl = _candidates.first;
+
+  final FlutterSecureStorage _storage = const FlutterSecureStorage();
+  static const String _tokenKey = 'auth_token';
 
   String? token;
   final http.Client _client = http.Client();
@@ -71,13 +75,12 @@ class ApiService {
   }
 
   Future<void> _saveToken(String value) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('token', value);
+    await _storage.write(key: _tokenKey, value: token);
   }
 
   Future<bool> restoreSession() async {
     final prefs = await SharedPreferences.getInstance();
-    final saved = prefs.getString('token');
+    final saved = await _storage.read(key: _tokenKey);
     if (saved == null) return false;
 
     try {
@@ -98,8 +101,7 @@ class ApiService {
   }
 
   Future<void> logout() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('token');
+    await _storage.delete(key: _tokenKey);
     token = null;
   }
 
